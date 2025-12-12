@@ -1,0 +1,5 @@
+body { background: #f8f9fa; }
+.list-group-item { cursor: default; }
+#productList .list-group-item:hover { background:#f1f5f9 }
+#totalLabel { font-size: 1.2rem; }
+.swal2-input { width: 100% !important; }

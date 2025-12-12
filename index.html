@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>POS Sederhana - Lengkap</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+      body{padding:16px;background:#f8f9fa}
+      .card{margin-bottom:12px}
+      .small-muted{font-size:.875rem;color:#6c757d}
+      #productList{max-height:260px;overflow:auto}
+      .clickable{cursor:pointer}
+      @media (max-width:576px){
+        .btn { width:100% !important; margin-bottom:6px }
+        #productForm .col-2{flex:0 0 100%;max-width:100%}
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loginContainer" class="container mt-5" style="max-width:400px">
+      <div class="card">
+        <div class="card-body">
+          <h4 class="card-title text-center mb-4">Login POS</h4>
+          <form id="loginForm">
+            <div class="mb-3">
+              <label class="form-label">Username</label>
+              <select id="loginUsername" class="form-select" required>
+                <option value="">Pilih User</option>
+                <option value="superadmin">Superadmin (superadmin)</option>
+                <option value="admin">Admin (admin)</option>
+                <option value="kasir">Kasir (kasir)</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Password</label>
+              <input id="loginPassword" type="password" class="form-control" placeholder="Password" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Login</button>
+          </form>
+          <div class="mt-3 text-muted small">
+            <p><b>Demo Credentials:</b></p>
+            <p>Superadmin: pass123 | Admin: pass123 | Kasir: pass123</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="appContainer" class="container" style="display:none">
+      <div class="d-flex mb-3 align-items-center">
+        <h3 class="me-auto">POS Sederhana <span id="userRoleDisplay" class="badge"></span></h3>
+        <div class="d-flex gap-2">
+          <button id="btnCustomers" class="btn btn-outline-primary btn-sm">Pelanggan</button>
+          <button id="btnSuppliers" class="btn btn-outline-secondary btn-sm">Supplier</button>
+          <button id="btnCategories" class="btn btn-outline-info btn-sm">Kategori</button>
+          <button id="btnInstallments" class="btn btn-outline-success btn-sm">Cicilan Aktif</button>
+          <button id="btnBackup" class="btn btn-outline-warning btn-sm">Backup</button>
+          <button id="btnRestore" class="btn btn-outline-dark btn-sm">Restore</button>
+          <button id="btnExportSales" class="btn btn-outline-secondary btn-sm">Export Sales</button>
+          <button id="btnExportInstallments" class="btn btn-outline-secondary btn-sm">Export Cicilan</button>
+          <button id="btnLogout" class="btn btn-danger btn-sm">Logout</button>
+          <input id="restoreFile" type="file" accept="application/json" style="display:none" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-5">
+          <div class="card">
+            <div class="card-body">
+              <h5 class="card-title">Produk</h5>
+              <div class="mb-2 d-flex gap-2">
+                <input id="searchInput" class="form-control" placeholder="Cari produk..." />
+                <select id="sortSelect" class="form-select" style="width:150px">
+                  <option value="name">Sort Nama</option>
+                  <option value="price_asc">Harga ↑</option>
+                  <option value="price_desc">Harga ↓</option>
+                </select>
+              </div>
+              <ul id="productList" class="list-group mb-2"></ul>
+              <form id="productForm" class="row g-2">
+                <input type="hidden" id="editingId" />
+                <div class="col-12"><input id="pName" class="form-control" placeholder="Nama produk" required></div>
+                <div class="col-6"><input id="pPrice" type="number" class="form-control" placeholder="Harga" required></div>
+                <div class="col-4"><input id="pStock" type="number" class="form-control" placeholder="Stok" value="0"></div>
+                <div class="col-6">
+                  <select id="pCategory" class="form-select">
+                    <option value="">— Pilih Kategori —</option>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <select id="pSupplier" class="form-select">
+                    <option value="">— Pilih Supplier —</option>
+                  </select>
+                </div>
+                <div class="col-1"><button class="btn btn-primary w-100" id="productSubmit" type="submit">Tambah</button></div>
+                <div class="col-1"><button class="btn btn-outline-secondary w-100" type="button" onclick="clearProductForm()">Batal</button></div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-7">
+          <div class="card">
+            <div class="card-body">
+              <h5 class="card-title">Keranjang</h5>
+              <div class="table-responsive mb-2"><table class="table table-sm" id="cartTable"><thead><tr><th>Produk</th><th>Harga</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead><tbody></tbody></table></div>
+              <div class="d-flex gap-2 mb-2">
+                <input id="discountInput" type="number" class="form-control" placeholder="Diskon (Rp)" value="0">
+                <input id="taxInput" type="number" class="form-control" placeholder="Pajak %" value="0">
+                <button id="btnResetDiscount" class="btn btn-outline-secondary">Reset Diskon</button>
+                <select id="payMethodSelect" class="form-select" style="width:150px">
+                  <option value="cash">Cash</option>
+                  <option value="transfer">Transfer</option>
+                  <option value="credit">Kredit (cicilan)</option>
+                </select>
+                <button id="btnClearCart" class="btn btn-outline-secondary">Kosongkan</button>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="small-muted">Total</div>
+                  <div id="totalLabel" class="h4">Rp 0</div>
+                </div>
+                <div>
+                  <button id="btnCheckout" class="btn btn-success">Checkout & Cetak (PDF)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mt-2">
+            <div class="card-body">
+              <h5 class="card-title">Laporan Penjualan</h5>
+              <div class="d-flex gap-2 mb-2">
+                <input id="reportFrom" type="date" class="form-control">
+                <input id="reportTo" type="date" class="form-control">
+                <select id="reportGroup" class="form-select" style="width:150px">
+                  <option value="daily">Harian</option>
+                  <option value="monthly">Bulanan</option>
+                </select>
+                <button id="btnReport" class="btn btn-primary">Lihat</button>
+                <button id="btnExportReport" class="btn btn-outline-secondary">Export CSV</button>
+              </div>
+              <div id="reportArea"></div>
+              <canvas id="salesChart" height="120"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+    // ===== HELPER FUNCTION (Must be first) =====
+    const $ = id => document.getElementById(id)
+    const fmt = v => 'Rp '+Number(v).toLocaleString('id-ID')
+    
+    // ===== ROLE-BASED ACCESS CONTROL =====
+    const KEY_CURRENT_USER = 'pos_current_user_v1'
+    const DEFAULT_USERS = [
+      {username:'superadmin', password:'pass123', role:'superadmin', name:'Super Admin'},
+      {username:'admin', password:'pass123', role:'admin', name:'Admin'},
+      {username:'kasir', password:'pass123', role:'kasir', name:'Kasir'}
+    ]
+    
+    let currentUser = JSON.parse(localStorage.getItem(KEY_CURRENT_USER)||'null')
+    
+    // ===== LOGIN LOGIC =====
+    function handleLogin(e){
+      e.preventDefault()
+      const username = $('loginUsername').value
+      const password = $('loginPassword').value
+      const user = DEFAULT_USERS.find(u=>u.username===username && u.password===password)
+      if(!user) return Swal.fire('Login Gagal','Username atau password salah','error')
+      currentUser = {username:user.username, role:user.role, name:user.name}
+      localStorage.setItem(KEY_CURRENT_USER, JSON.stringify(currentUser))
+      showApp()
+    }
+    
+    function logout(){
+      Swal.fire({title:'Logout?', icon:'question', showCancelButton:true, confirmButtonText:'Ya, Logout'}).then(r=>{
+        if(r.isConfirmed){ currentUser=null; localStorage.removeItem(KEY_CURRENT_USER); location.reload(); }
+      })
+    }
+    
+    function showApp(){
+      $('loginContainer').style.display='none'
+      $('appContainer').style.display='block'
+      updateRoleDisplay()
+      applyRoleBasedAccess()
+      renderProducts(); renderCart(); renderChart();
+    }
+    
+    function updateRoleDisplay(){
+      const roleLabels = {superadmin:'🔐 Superadmin', admin:'👨‍💼 Admin', kasir:'💳 Kasir'}
+      const badge = $('userRoleDisplay')
+      badge.textContent = roleLabels[currentUser.role]||'User'
+      badge.className = `badge ${currentUser.role==='superadmin' ? 'bg-danger' : currentUser.role==='admin' ? 'bg-warning text-dark' : 'bg-success'}`
+    }
+    
+    function applyRoleBasedAccess(){
+      const role = currentUser.role
+      // Superadmin: all features
+      // Admin: CRUD produk/pelanggan/kategori/supplier + laporan, NO user mgmt
+      // Kasir: cart/checkout/installments/basic reports only
+      
+      const btnCustomers = $('btnCustomers')
+      const btnSuppliers = $('btnSuppliers')
+      const btnCategories = $('btnCategories')
+      const btnBackup = $('btnBackup')
+      const btnRestore = $('btnRestore')
+      const btnExportInstallments = $('btnExportInstallments')
+      const prodCard = document.querySelector('[id=productForm]')?.closest('.card')
+      
+      if(role==='kasir'){
+        // Kasir: hide CRUD features, show only checkout
+        if(btnCustomers) btnCustomers.style.display='none'
+        if(btnSuppliers) btnSuppliers.style.display='none'
+        if(btnCategories) btnCategories.style.display='none'
+        if(btnBackup) btnBackup.style.display='none'
+        if(btnRestore) btnRestore.style.display='none'
+        if(btnExportInstallments) btnExportInstallments.style.display='none'
+        if(prodCard) prodCard.style.display='none'
+      } else if(role==='admin'){
+        // Admin: show CRUD but hide backup/restore (user mgmt)
+        if(btnBackup) btnBackup.style.display='none'
+        if(btnRestore) btnRestore.style.display='none'
+      }
+    }
+    
+    // Check if user already logged in
+    if(!currentUser){
+      $('loginContainer').style.display='block'
+      $('appContainer').style.display='none'
+      $('loginForm').addEventListener('submit', handleLogin)
+    } else {
+      showApp()
+    }
+    
+    $('btnLogout').addEventListener('click', logout)
+    // POS lengkap: customers, suppliers, categories, products, cart, sales, installments, reports
+    const KEY_PRODUCTS = 'pos_products_v1'
+    const KEY_SALES = 'pos_sales_v1'
+    const KEY_CUSTOMERS = 'pos_customers_v1'
+    const KEY_SUPPLIERS = 'pos_suppliers_v1'
+    const KEY_CATEGORIES = 'pos_categories_v1'
+    const KEY_INSTALLMENTS = 'pos_installments_v1'
+
+    let products = JSON.parse(localStorage.getItem(KEY_PRODUCTS)||'[]')
+    let sales = JSON.parse(localStorage.getItem(KEY_SALES)||'[]')
+    let customers = JSON.parse(localStorage.getItem(KEY_CUSTOMERS)||'[]')
+    let suppliers = JSON.parse(localStorage.getItem(KEY_SUPPLIERS)||'[]')
+    let categories = JSON.parse(localStorage.getItem(KEY_CATEGORIES)||'[]')
+    let installments = JSON.parse(localStorage.getItem(KEY_INSTALLMENTS)||'[]')
+    let cart = []
+
+    function saveAll(){ localStorage.setItem(KEY_PRODUCTS, JSON.stringify(products)); localStorage.setItem(KEY_SALES, JSON.stringify(sales)); localStorage.setItem(KEY_CUSTOMERS, JSON.stringify(customers)); localStorage.setItem(KEY_SUPPLIERS, JSON.stringify(suppliers)); localStorage.setItem(KEY_CATEGORIES, JSON.stringify(categories)); localStorage.setItem(KEY_INSTALLMENTS, JSON.stringify(installments)); }
+
+    // --- render helpers ---
+    function getCategoryName(id){ const c=categories.find(x=>x.id===id); return c?c.name:'-' }
+    function getSupplierName(id){ const s=suppliers.find(x=>x.id===id); return s?s.name:'-' }
+
+    function populateCategorySupplierSelects(){
+      const cat = $('pCategory'); cat.innerHTML = '<option value="">— Pilih Kategori —</option>'
+      categories.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.name; cat.appendChild(o) })
+      const sup = $('pSupplier'); sup.innerHTML = '<option value="">— Pilih Supplier —</option>'
+      suppliers.forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=s.name; sup.appendChild(o) })
+    }
+
+    function renderProducts(){
+      const q = $('searchInput').value.toLowerCase()
+      const sort = $('sortSelect').value
+      let list = products.slice()
+      if(q) list = list.filter(p=>p.name.toLowerCase().includes(q) || (getCategoryName(p.categoryId)||'').toLowerCase().includes(q))
+      if(sort==='price_asc') list.sort((a,b)=>a.price-b.price)
+      if(sort==='price_desc') list.sort((a,b)=>b.price-a.price)
+      if(sort==='name') list.sort((a,b)=>a.name.localeCompare(b.name))
+      const ul = $('productList'); ul.innerHTML=''
+      list.forEach((p,idx)=>{
+        const li = document.createElement('li'); li.className='list-group-item d-flex justify-content-between align-items-center'
+        li.innerHTML = `<div><b>${p.name}</b><div class="small-muted">${fmt(p.price)} · Stok: ${p.stock||0} · Kategori: ${getCategoryName(p.categoryId)} · Supplier: ${getSupplierName(p.supplierId)}</div></div><div class="btn-group"><button class="btn btn-sm btn-outline-primary" onclick="addToCart('${p.id}')"><i class="fa fa-cart-plus"></i></button><button class="btn btn-sm btn-outline-secondary" onclick="editProduct('${p.id}')"><i class="fa fa-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteProduct('${p.id}')"><i class="fa fa-trash"></i></button></div>`
+        ul.appendChild(li)
+      })
+    }
+
+    function renderCart(){
+      const tbody = $('cartTable').querySelector('tbody'); tbody.innerHTML=''
+      cart.forEach((it, i)=>{
+        const tr = document.createElement('tr')
+        tr.innerHTML = `<td>${it.name}</td><td>${fmt(it.price)}</td><td><div class="input-group input-group-sm"><button class="btn btn-outline-secondary" onclick="changeQty(${i},-1)">-</button><input class="form-control text-center" style="width:60px" value="${it.qty}" readonly><button class="btn btn-outline-secondary" onclick="changeQty(${i},1)">+</button></div></td><td>${fmt(it.price*it.qty)}</td><td><button class="btn btn-sm btn-danger" onclick="removeCart(${i})">Hapus</button></td>`
+        tbody.appendChild(tr)
+      })
+      updateTotal()
+    }
+
+    function updateTotal(){
+      const subtotal = cart.reduce((s,i)=>s+i.price*i.qty,0)
+      const discount = Number($('discountInput').value||0)
+      const taxp = Number($('taxInput').value||0)
+      const tax = Math.round((subtotal - discount) * taxp / 100)
+      const total = Math.max(0, subtotal - discount + tax)
+      $('totalLabel').textContent = fmt(total)
+    }
+
+    // --- cart actions ---
+    function addToCart(productId){
+      const p = products.find(x=>x.id===productId); if(!p) return
+      if((p.stock||0) <= 0) return Swal.fire('Stok habis')
+      const it = cart.find(c=>c.id===productId)
+      if(it) it.qty++
+      else cart.push({id:p.id,name:p.name,price:p.price,qty:1})
+      p.stock = (p.stock||0) - 1
+      saveAll(); renderProducts(); renderCart()
+    }
+
+    function changeQty(i, delta){
+      const item = cart[i]; if(!item) return
+      const prod = products.find(p=>p.id===item.id)
+      if(delta>0){ if((prod.stock||0)<=0){ Swal.fire('Stok tidak cukup'); return } prod.stock--; item.qty++ }
+      else { item.qty--; prod.stock++; if(item.qty<=0) cart.splice(i,1) }
+      saveAll(); renderProducts(); renderCart()
+    }
+
+    function removeCart(i){ const it = cart[i]; const prod = products.find(p=>p.id===it.id); prod.stock += it.qty; cart.splice(i,1); saveAll(); renderProducts(); renderCart() }
+
+    function clearCart(){ if(cart.length===0) return; Swal.fire({title:'Kosongkan keranjang?', showCancelButton:true}).then(r=>{ if(r.isConfirmed){ cart.forEach(it=>{ const p = products.find(pp=>pp.id===it.id); p.stock += it.qty }); cart=[]; saveAll(); renderProducts(); renderCart() } }) }
+
+    // --- product CRUD (Create, Read, Update, Delete) ---
+    function clearProductForm(){ $('editingId').value=''; $('pName').value=''; $('pPrice').value=''; $('pStock').value=0; $('pCategory').value=''; $('pSupplier').value=''; $('productSubmit').textContent='Tambah'; }
+    function editProduct(id){ 
+      if(!checkAccess('CRUD')) return Swal.fire('Akses Ditolak','Role Kasir tidak dapat mengedit produk',{icon:'error',timer:1500})
+      const p = products.find(x=>x.id===id); if(!p) return; $('editingId').value = p.id; $('pName').value = p.name; $('pPrice').value = p.price; $('pStock').value = p.stock||0; $('pCategory').value = p.categoryId||''; $('pSupplier').value = p.supplierId||''; $('productSubmit').textContent = 'OK Simpan'; $('pName').focus(); 
+    }
+    
+    function deleteProduct(id){ 
+      if(!checkAccess('CRUD')) return Swal.fire('Akses Ditolak','Role Kasir tidak dapat menghapus produk',{icon:'error',timer:1500})
+      const i = products.findIndex(p=>p.id===id); if(i===-1) return; const p = products[i]; const used = sales.some(s=>s.items && s.items.some(it=>it.id===id)) || installments.some(ins=>ins.productId===id && ins.remaining>0)
+      if(used) return Swal.fire('Tidak bisa dihapus','Produk sudah punya transaksi atau cicilan aktif','error'); Swal.fire({title:'Hapus produk?', text:`Anda yakin menghapus "${p.name}"?`, icon:'warning', showCancelButton:true, confirmButtonText:'Ya, Hapus', cancelButtonText:'Batal'}).then(r=>{ if(r.isConfirmed){ products.splice(i,1); saveAll(); renderProducts(); Swal.fire({icon:'success',title:'Dihapus',text:`Produk "${p.name}" dihapus`,timer:1500}); } }) 
+    }
+
+    $('productForm').addEventListener('submit', e=>{ 
+      if(!checkAccess('CRUD')) return Swal.fire('Akses Ditolak','Role Kasir tidak dapat menambah produk',{icon:'error',timer:1500})
+      e.preventDefault(); const name = $('pName').value.trim(); const price = Number($('pPrice').value)||0; const stock = parseInt($('pStock').value)||0; const categoryId = $('pCategory').value||''; const supplierId = $('pSupplier').value||''; if(!name||price<=0) return Swal.fire('Validasi','Nama & harga harus benar','error'); const editing = $('editingId').value; if(editing){ const p = products.find(x=>x.id===editing); p.name=name; p.price=price; p.stock=stock; p.categoryId=categoryId; p.supplierId=supplierId; saveAll(); Swal.fire({icon:'success',title:'Tersimpan',text:`Produk "${name}" diperbarui`,timer:1500}); clearProductForm(); renderProducts(); } else { products.push({id:'P'+Date.now(), name, price, stock, categoryId, supplierId}); saveAll(); Swal.fire({icon:'success',title:'Tersimpan',text:`Produk "${name}" ditambahkan`,timer:1500}); clearProductForm(); renderProducts(); } 
+    })
+
+    // samples
+    document.getElementById('loadSample')?.addEventListener('click', ()=>{ const sample=[{id:'P1001',name:'Nasi Goreng',price:25000,stock:20,categoryId:'C1',supplierId:'S1'},{id:'P1002',name:'Es Teh',price:5000,stock:50,categoryId:'C2',supplierId:'S1'},{id:'P1003',name:'Kopi',price:8000,stock:30,categoryId:'C2',supplierId:'S2'}]; products = products.concat(sample); saveAll(); renderProducts(); Swal.fire('Sample dimuat') })
+
+    // --- permission check ---
+    function checkAccess(actionType){
+      if(!currentUser) return false
+      if(actionType==='CRUD' && currentUser.role==='kasir') return false
+      return true
+    }
+    
+    // --- customers/suppliers/categories CRUD and UI ---
+    function openListModal(type){
+      if(!checkAccess('CRUD')) return Swal.fire('Akses Ditolak','Role Kasir tidak dapat mengakses CRUD',{icon:'error',timer:1500})
+      let title=''; let items=[]; if(type==='customers'){ title='Pelanggan'; items=customers } else if(type==='suppliers'){ title='Supplier'; items=suppliers } else { title='Kategori'; items=categories }
+      let html = `<div><h5>${title}</h5><div class="row g-2 mb-2">`
+      if(type==='customers'){
+        html += `
+          <div class="col-12"><input id="modalNewName" class="form-control" placeholder="Nama baru"></div>
+          <div class="col-4"><select id="modalNewType" class="form-select"><option value="general">Umum</option><option value="member">Member</option></select></div>
+          <div class="col-4"><input id="modalMemberCode" class="form-control" placeholder="Kode Member (opsional)" style="display:none"></div>
+          <div class="col-4"><input id="modalDiscountPercent" type="number" class="form-control" placeholder="Diskon % (member)" style="display:none"></div>
+          <div class="col-6"><input id="modalPhone" class="form-control" placeholder="No. HP"></div>
+          <div class="col-6"><input id="modalEmail" class="form-control" placeholder="Email"></div>
+          <div class="col-12"><input id="modalAddress" class="form-control" placeholder="Alamat"></div>
+          <div class="col-12"><button id="modalAddBtn" class="btn btn-primary w-100">Tambah</button></div>
+        `
+      } else {
+        html += `<div class="col-12"><input id="modalNewName" class="form-control" placeholder="Nama baru"></div><div class="col-12"><button id="modalAddBtn" class="btn btn-primary w-100">Tambah</button></div>`
+      }
+      html += `</div><div id="modalList"></div></div>`
+      Swal.fire({title:title, html:html, showCancelButton:true, showConfirmButton:false, width:700, didOpen: ()=>{
+        const box = Swal.getPopup().querySelector('#modalList'); box.innerHTML=''
+        items.forEach((it,idx)=>{
+            const div=document.createElement('div'); div.className='d-flex justify-content-between align-items-center mb-1';
+          let left = `${it.name}`
+          if(type==='customers') left += ` <small class="text-muted">(${it.type||'general'}${it.memberCode? ' • '+it.memberCode : ''}${it.discountPercent? ' • '+it.discountPercent+'%':''}${it.phone? ' • '+it.phone : ''})</small>`
+          div.innerHTML = `<div>${left}</div><div><button class="btn btn-sm btn-outline-secondary" data-idx="${idx}">Edit</button> <button class="btn btn-sm btn-danger" data-del="${idx}">Hapus</button></div>`;
+          box.appendChild(div)
+        })
+        // Add new on Tambah button or Enter
+        const addBtn = Swal.getPopup().querySelector('#modalAddBtn')
+        const doAdd = ()=>{
+          const nameInput = Swal.getPopup().querySelector('#modalNewName'); if(!nameInput) return
+          const val = nameInput.value.trim(); if(!val){ Swal.fire('Validasi','Nama tidak boleh kosong','error'); return; }
+          if(type==='customers'){ const t = Swal.getPopup().querySelector('#modalNewType').value||'general'; const code = Swal.getPopup().querySelector('#modalMemberCode').value.trim()||''; const disc = Number(Swal.getPopup().querySelector('#modalDiscountPercent').value)||0; const phone = Swal.getPopup().querySelector('#modalPhone').value.trim()||''; const email = Swal.getPopup().querySelector('#modalEmail').value.trim()||''; const addr = Swal.getPopup().querySelector('#modalAddress').value.trim()||''; customers.push({id:'C'+Date.now(),name:val,type:t,memberCode:code,discountPercent:disc,phone,email,address:addr}); } else if(type==='suppliers'){ suppliers.push({id:'S'+Date.now(),name:val}); } else { categories.push({id:'CAT'+Date.now(),name:val}); } saveAll(); nameInput.value=''; Swal.fire({icon:'success',title:'Tersimpan',text:`${title} "${val}" ditambahkan`,timer:1500}); setTimeout(()=>openListModal(type), 1600); renderProducts(); populateCategorySupplierSelects();
+        }
+        addBtn && addBtn.addEventListener('click', doAdd)
+        const nameInput = Swal.getPopup().querySelector('#modalNewName')
+        nameInput && nameInput.addEventListener('keydown', ev=>{ if(ev.key==='Enter') doAdd() })
+
+        // show/hide member-only inputs based on selected type
+        const modalType = Swal.getPopup().querySelector('#modalNewType')
+        const modalCode = Swal.getPopup().querySelector('#modalMemberCode')
+        const modalDisc = Swal.getPopup().querySelector('#modalDiscountPercent')
+        function toggleMemberFields(){ if(!modalType) return; if(modalType.value==='member'){ modalCode.style.display=''; modalDisc.style.display=''; } else { modalCode.style.display='none'; modalDisc.style.display='none'; } }
+        if(modalType){ modalType.addEventListener('change', toggleMemberFields); toggleMemberFields(); }
+        // attach edit/delete handlers
+        box.querySelectorAll('button[data-idx]').forEach(btn=>btn.addEventListener('click', ev=>{
+          const idx = Number(btn.getAttribute('data-idx'))
+          const it = items[idx]
+          if(type==='customers'){
+            const html = `<input id="eName" class="form-control mb-2" value="${it.name}"><select id="eType" class="form-select mb-2"><option value="general" ${it.type!=='member' ? 'selected' : ''}>Umum</option><option value="member" ${it.type==='member' ? 'selected' : ''}>Member</option></select><input id="eCode" class="form-control mb-2" value="${it.memberCode||''}" placeholder="Kode Member" style="display:${it.type==='member'?'':'none'}"><input id="eDisc" type="number" class="form-control mb-2" value="${it.discountPercent||0}" placeholder="Diskon %" style="display:${it.type==='member'?'':'none'}"><input id="ePhone" class="form-control mb-2" value="${it.phone||''}" placeholder="No. HP"><input id="eEmail" class="form-control mb-2" value="${it.email||''}" placeholder="Email"><input id="eAddr" class="form-control" value="${it.address||''}" placeholder="Alamat">`;
+            Swal.fire({title:'Edit Pelanggan', html, showCancelButton:true, confirmButtonText:'OK Simpan', preConfirm: ()=>({name:Swal.getPopup().querySelector('#eName').value, type:Swal.getPopup().querySelector('#eType').value, code:Swal.getPopup().querySelector('#eCode').value, disc:Number(Swal.getPopup().querySelector('#eDisc').value)||0, phone:Swal.getPopup().querySelector('#ePhone').value, email:Swal.getPopup().querySelector('#eEmail').value, addr:Swal.getPopup().querySelector('#eAddr').value}), didOpen: ()=>{ const pop=Swal.getPopup(); const eTypeSel = pop.querySelector('#eType'); const eCodeInp = pop.querySelector('#eCode'); const eDiscInp = pop.querySelector('#eDisc'); function eToggle(){ if(eTypeSel.value==='member'){ eCodeInp.style.display=''; eDiscInp.style.display=''; } else { eCodeInp.style.display='none'; eDiscInp.style.display='none'; } } eToggle(); eTypeSel.addEventListener('change', eToggle); } }).then(res=>{ if(res.isConfirmed){ it.name = res.value.name; it.type = res.value.type; it.memberCode = res.value.code; it.discountPercent = res.value.disc; it.phone = res.value.phone; it.email = res.value.email; it.address = res.value.addr; saveAll(); Swal.fire({icon:'success',title:'Tersimpan',text:`Pelanggan "${it.name}" diperbarui`,timer:1500}); setTimeout(()=>openListModal(type), 1600); renderProducts(); populateCategorySupplierSelects(); } })
+          } else {
+            const esHtml = `<input id="esName" class="form-control" value="${it.name}" placeholder="Nama">`
+            Swal.fire({title:'Edit '+title, html:esHtml, showCancelButton:true, confirmButtonText:'OK Simpan', preConfirm: ()=>({name:Swal.getPopup().querySelector('#esName').value})}).then(res=>{ if(res.isConfirmed){ it.name=res.value.name; saveAll(); Swal.fire({icon:'success',title:'Tersimpan',text:`${title} "${it.name}" diperbarui`,timer:1500}); setTimeout(()=>openListModal(type), 1600); renderProducts(); populateCategorySupplierSelects(); } })
+          }
+        }))
+        box.querySelectorAll('button[data-del]').forEach(btn=>btn.addEventListener('click', ev=>{
+          const idx = Number(btn.getAttribute('data-del'))
+          const it = items[idx]
+          Swal.fire({title:'Hapus item?', text:`Anda yakin menghapus "${it.name}"?`, icon:'warning', showCancelButton:true, confirmButtonText:'Ya, Hapus', cancelButtonText:'Batal'}).then(res=>{ if(res.isConfirmed){ if(type==='customers') customers.splice(idx,1); else if(type==='suppliers') suppliers.splice(idx,1); else categories.splice(idx,1); saveAll(); Swal.fire({icon:'success',title:'Dihapus',text:`${title} "${it.name}" dihapus`,timer:1500}); setTimeout(()=>openListModal(type), 1600); renderProducts(); populateCategorySupplierSelects(); } })
+        }))
+      }})
+    }
+
+    $('btnCustomers').addEventListener('click', ()=>openListModal('customers'))
+    $('btnSuppliers').addEventListener('click', ()=>openListModal('suppliers'))
+    $('btnCategories').addEventListener('click', ()=>openListModal('categories'))
+
+    // --- installments (credit) UI ---
+    function renderInstallmentsList(){
+      let html = '<table class="table table-sm"><thead><tr><th>#</th><th>Debitur</th><th>Produk</th><th>Total</th><th>Sisa</th><th>Aksi</th></tr></thead><tbody>'
+      installments.forEach((ins,i)=>{ if(ins.remaining>0){ html+=`<tr><td>${i+1}</td><td>${ins.customer}</td><td>${ins.productName}</td><td>${fmt(ins.total)}</td><td>${fmt(ins.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="viewInstallment('${ins.id}')">Detail</button></td></tr>` } })
+      html += '</tbody></table>'
+      Swal.fire({title:'Cicilan Aktif', html: html, width:800})
+    }
+    window.viewInstallment = function(id){ const ins = installments.find(x=>x.id===id); if(!ins) return; let html = `<h5>${ins.customer} — ${ins.productName}</h5><p>Total: ${fmt(ins.total)} · Tenor: ${ins.tenor} · Fee Admin: ${fmt(ins.feeAmount||0)} · Bunga Total (2.05%/bln): ${fmt(ins.totalBunga||0)}</p><table class="table table-sm"><thead><tr><th>#</th><th>Jatuh Tempo</th><th>Pokok</th><th>Bunga</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead><tbody>`; ins.schedule.forEach(s=>{ html+=`<tr><td>${s.no}</td><td>${s.due}</td><td>${fmt(s.principal||0)}</td><td>${fmt(s.bunga||0)}</td><td>${fmt(s.amount)}</td><td>${s.paid?'<span class="badge bg-success">Lunas</span>':'<span class="badge bg-warning text-dark">Belum</span>'}</td><td>${s.paid?'':`<button class="btn btn-sm btn-primary" onclick="payInst('${ins.id}',${s.no})">Bayar</button>`}</td></tr>` }); html+='</tbody></table>'; Swal.fire({title:'Detail Cicilan', html:html, width:900}) }
+    window.payInst = function(insId,no){ const ins = installments.find(x=>x.id===insId); if(!ins) return; const sched = ins.schedule.find(s=>s.no===no); if(!sched || sched.paid) return; Swal.fire({title:'Bayar angsuran', html:`Angsuran #${no}<br>Pokok: ${fmt(sched.principal||0)}<br>Bunga: ${fmt(sched.bunga||0)}<br><b>Total: ${fmt(sched.amount)}</b>`, icon:'info', showCancelButton:true, confirmButtonText:'Ya, Bayar'}).then(r=>{ if(r.isConfirmed){ sched.paid=true; ins.remaining = Math.max(0, ins.remaining - sched.amount); const sale={id:'S'+Date.now(),date:new Date().toISOString(),customer:ins.customer,items:[{id:ins.productId,name:ins.productName,price:sched.amount,qty:1}],subtotal:sched.amount,discount:0,taxp:0,tax:0,total:sched.amount,payment:'credit_payment'}; sales.unshift(sale); saveAll(); Swal.fire({icon:'success',title:'Terbayar',text:`Angsuran #${no} sebesar ${fmt(sched.amount)} berhasil dibayar`,timer:1500}); } }) }
+
+    $('btnInstallments').addEventListener('click', renderInstallmentsList)
+
+    // --- checkout with payment options ---
+    async function checkout(){ if(cart.length===0) return Swal.fire('Keranjang kosong')
+      const subtotal = cart.reduce((s,i)=>s+i.price*i.qty,0)
+      const discount = Number($('discountInput').value||0)
+      const taxp = Number($('taxInput').value||0)
+      const tax = Math.round((subtotal-discount)*taxp/100)
+      const total = Math.max(0, subtotal - discount + tax)
+      // choose customer and payment
+      const {value: formValues} = await Swal.fire({
+        title: 'Pembayaran',
+        html:
+          `<label>Pelanggan</label><select id="swalCustomer" class="swal2-select"><option value="">Umum</option>` + customers.map(c=>`<option value="${c.id}">${c.name}${c.type==='member'? ' (Member)':''}${c.memberCode? ' ['+c.memberCode+']' : ''}</option>`).join('') + `</select>` +
+          `<label class="mt-2">Metode</label><select id="swalMethod" class="swal2-select"><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="credit">Kredit</option></select>` +
+          `<div id="creditOptions" style="display:none;margin-top:8px">Tenor: <select id="swalTenor">` + [1,2,3,6,9,12,18,24].map(t=>`<option value="${t}">${t} bln</option>`).join('') + `</select> Fee admin (%): <input id="swalFee" type="number" value="2" style="width:70px" /> Bunga (%/bulan): <input id="swalInterest" type="number" value="2.05" step="0.01" style="width:70px" readonly /></div>` +
+          `<p class="mt-2">Total: <b>${fmt(total)}</b></p>`,
+        focusConfirm: false, showCancelButton:true, preConfirm: ()=>{
+          return {
+            customerId: document.getElementById('swalCustomer').value,
+            method: document.getElementById('swalMethod').value,
+            tenor: Number(document.getElementById('swalTenor')?.value||0),
+            fee: Number(document.getElementById('swalFee')?.value||0)
+          }
+        }, didOpen: ()=>{ const m = document.getElementById('swalMethod'); const co = document.getElementById('creditOptions'); m.addEventListener('change', ()=>{ co.style.display = m.value==='credit' ? 'block' : 'none' }) }
+      })
+      if(!formValues) return
+      // process
+      const selectedCustomer = customers.find(c=>c.id===formValues.customerId) || null
+      const customerName = (selectedCustomer && selectedCustomer.name) || 'Umum'
+      // if member and has discountPercent, auto-apply discount (as Rp) to discount input
+      if(selectedCustomer && selectedCustomer.type==='member' && Number(selectedCustomer.discountPercent)>0){
+        const discPercent = Number(selectedCustomer.discountPercent)||0
+        const discAmount = Math.round(subtotal * discPercent / 100)
+        $('discountInput').value = discAmount
+        updateTotal()
+        Swal.fire({icon:'info', title:'Diskon Member', html:`Member ${selectedCustomer.name} mendapatkan diskon ${discPercent}% (<b>${fmt(discAmount)}</b>)`})
+      }
+      // recompute totals using possibly-updated discount
+      const discountAfter = Number($('discountInput').value||0)
+      const taxpAfter = Number($('taxInput').value||0)
+      const taxAfter = Math.round((subtotal - discountAfter) * taxpAfter / 100)
+      const totalAfter = Math.max(0, subtotal - discountAfter + taxAfter)
+      if(formValues.method==='credit'){
+        // create installment plan with fee admin + declining balance interest
+        const feeAmount = Math.round(totalAfter * (formValues.fee/100))
+        const monthlyRate = 2.05 / 100  // 2.05% per month (fixed)
+        const principal = totalAfter
+        
+        // Calculate schedule using declining balance (bunga dihitung dari sisa pokok setiap bulan)
+        const tenor = formValues.tenor
+        let remainingPrincipal = principal
+        const schedule = []
+        const today = new Date()
+        let totalBunga = 0
+        
+        // Calculate equal principal payment per month
+        const principalPerMonth = Math.round(principal / tenor)
+        
+        for(let i=1; i<=tenor; i++){
+          const due = new Date(today.getFullYear(), today.getMonth()+i, today.getDate()).toISOString().slice(0,10)
+          const bunga = Math.round(remainingPrincipal * monthlyRate)
+          const principalPayment = (i===tenor) ? remainingPrincipal : principalPerMonth
+          const totalPayment = principalPayment + bunga
+          totalBunga += bunga
+          remainingPrincipal -= principalPayment
+          schedule.push({no:i, due, principal:principalPayment, bunga, amount:totalPayment, paid:false})
+        }
+        
+        const totalWithFeeAndInterest = principal + feeAmount + totalBunga
+        const ins = {id:'I'+Date.now(), customerId: formValues.customerId||'', customer: customerName, productId: cart[0].id||'', productName: cart[0].name||'Multiple', total: totalWithFeeAndInterest, remaining: totalWithFeeAndInterest, tenor: formValues.tenor, feePercent: formValues.fee, feeAmount, monthlyRate: 2.05, totalBunga, schedule}
+        installments.unshift(ins)
+        // record sale header
+        const sale = {id:'S'+Date.now(),date:new Date().toISOString(),customer:customerName,customerId:selectedCustomer?selectedCustomer.id:'',customerMemberCode:selectedCustomer?selectedCustomer.memberCode||'':'',customerType:selectedCustomer?selectedCustomer.type||'general':'general',items:JSON.parse(JSON.stringify(cart)),subtotal,discount:discountAfter,discountPercent:selectedCustomer?Number(selectedCustomer.discountPercent)||0:0,tax:taxAfter,feeAmount,monthlyInterestPercent:2.05,totalInterest:totalBunga,finalTotal:totalWithFeeAndInterest,payment:'credit',installmentId:ins.id,total:totalWithFeeAndInterest}
+        sales.unshift(sale)
+        saveAll(); generatePDFReceipt(sale); cart=[]; renderProducts(); renderCart(); Swal.fire({icon:'success', title:'Cicilan dibuat', html:`Total: ${fmt(totalWithFeeAndInterest)}<br>Fee Admin: ${fmt(feeAmount)}<br>Bunga Total: ${fmt(totalBunga)}`})
+      } else {
+        // immediate sale
+        const sale = {id:'S'+Date.now(),date:new Date().toISOString(),customer:customerName,customerId:selectedCustomer?selectedCustomer.id:'',customerMemberCode:selectedCustomer?selectedCustomer.memberCode||'':'',customerType:selectedCustomer?selectedCustomer.type||'general':'general',items:JSON.parse(JSON.stringify(cart)),subtotal,discount:discountAfter,discountPercent:selectedCustomer?Number(selectedCustomer.discountPercent)||0:0,taxp:taxpAfter,tax:taxAfter,total:totalAfter,payment:formValues.method}
+        sales.unshift(sale)
+        saveAll(); generatePDFReceipt(sale); cart=[]; renderProducts(); renderCart(); Swal.fire('Sukses','Transaksi tersimpan','success')
+      }
+    }
+
+    $('btnCheckout').addEventListener('click', checkout)
+    $('btnClearCart').addEventListener('click', clearCart)
+    $('discountInput').addEventListener('input', updateTotal)
+    $('taxInput').addEventListener('input', updateTotal)
+    $('searchInput').addEventListener('input', renderProducts)
+    $('sortSelect').addEventListener('change', renderProducts)
+
+    // --- reports & chart ---
+    function buildSalesSeries(range='daily'){ const map = {}; const days = 30; const now = new Date(); for(let i=0;i<days;i++){ const d = new Date(now.getFullYear(), now.getMonth(), now.getDate()- (days-1-i)); map[d.toISOString().slice(0,10)] = 0 }
+      sales.forEach(s=>{ const day = s.date.slice(0,10); if(map[day]!==undefined) map[day]+= s.total || s.finalTotal || 0 })
+      return {labels:Object.keys(map), data:Object.values(map)} }
+
+    let salesChart = null
+    function renderChart(){ const series = buildSalesSeries(); const ctx = $('salesChart').getContext('2d'); if(salesChart) salesChart.destroy(); salesChart = new Chart(ctx,{type:'line',data:{labels:series.labels, datasets:[{label:'Penjualan (Rp)',data:series.data, borderColor:'#0d6efd', backgroundColor:'rgba(13,110,253,0.1)'}]}, options:{responsive:true}}) }
+
+    // --- receipt (PDF) ---
+    function generatePDFReceipt(sale){ try{ const {jsPDF} = window.jspdf; const doc = new jsPDF({unit:'pt',format:'a6'}); doc.setFontSize(12); let y=30; doc.text('STRUK PENJUALAN',40,y); y+=18; doc.setFontSize(9); doc.text(`ID: ${sale.id}`,40,y); y+=14; doc.text(`Tanggal: ${new Date(sale.date).toLocaleString()}`,40,y); y+=14; doc.text(`Pelanggan: ${sale.customer} ${sale.customerMemberCode? '('+sale.customerMemberCode+')':''}`,40,y); y+=16; if(sale.customerType) doc.text(`Tipe: ${sale.customerType}`,40,y); y+=18; doc.text('--------------------------------',40,y); y+=12; sale.items.forEach(it=>{ const line = `${it.name} x${it.qty}`; doc.text(line,40,y); doc.text(String((it.price*it.qty).toLocaleString('id-ID')),300,y,'right'); y+=12 }); y+=6; doc.text('--------------------------------',40,y); y+=12; doc.text(`Subtotal: ${fmt(sale.subtotal)}`,40,y); y+=12; if(sale.discount){ doc.text(`Diskon: ${fmt(sale.discount)}`,40,y); y+=12 } if(sale.tax){ doc.text(`Pajak: ${fmt(sale.tax)}`,40,y); y+=12 } if(sale.discountPercent){ doc.text(`Diskon(%): ${sale.discountPercent}%`,40,y); y+=12 } doc.setFontSize(11); doc.text(`TOTAL: ${fmt(sale.total||sale.finalTotal||0)}`,40,y+8); doc.save('struk-'+sale.id+'.pdf') }catch(err){ console.error('PDF error',err); Swal.fire('Gagal membuat PDF') } }
+
+
+    $('btnReport').addEventListener('click', ()=>{ // simple table
+      const from = $('reportFrom').value; const to = $('reportTo').value; let filtered = sales.slice()
+      if(from) filtered = filtered.filter(s=>s.date>=from)
+      if(to) filtered = filtered.filter(s=>s.date<=to+'T23:59:59.999Z')
+      const area = $('reportArea'); area.innerHTML = ''
+      if(filtered.length===0) return area.innerHTML = '<div class="text-muted">Tidak ada transaksi</div>'
+      let html = '<table class="table table-sm"><thead><tr><th>#</th><th>Tanggal</th><th>Pelanggan</th><th>Total</th></tr></thead><tbody>'
+      filtered.forEach((s,i)=> html+=`<tr><td>${i+1}</td><td>${new Date(s.date).toLocaleString()}</td><td>${s.customer}</td><td>${fmt(s.total||s.finalTotal||0)}</td></tr>`)
+      html += '</tbody></table>'
+      area.innerHTML = html; renderChart()
+    })
+
+    $('btnExportSales').addEventListener('click', ()=>{ 
+      if(currentUser.role==='kasir') return Swal.fire('Akses Ditolak','Hanya Admin/Superadmin yang bisa export',{icon:'error',timer:1500})
+      const rows = sales.map(s=>({id:s.id,date:s.date,customer:s.customer,total:s.total||s.finalTotal||0})); const headers=['id','date','customer','total']; const csv = [headers.join(',')].concat(rows.map(r=>headers.map(h=>`"${(r[h]||'').toString().replace(/"/g,'""')}"`).join(','))).join('\n'); const blob = new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='sales.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href) 
+    })
+
+    // backup/restore
+    $('btnBackup').addEventListener('click', ()=>{ 
+      if(currentUser.role!=='superadmin') return Swal.fire('Akses Ditolak','Hanya Superadmin yang bisa backup',{icon:'error',timer:1500})
+      const data={products,sales,customers,suppliers,categories,installments,at:new Date().toISOString()}; const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='backup-pos-'+Date.now()+'.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href) 
+    })
+    $('btnRestore').addEventListener('click', ()=>{ 
+      if(currentUser.role!=='superadmin') return Swal.fire('Akses Ditolak','Hanya Superadmin yang bisa restore',{icon:'error',timer:1500})
+      $('restoreFile').click() 
+    })
+    $('restoreFile').addEventListener('change', e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=ev=>{ try{ const obj=JSON.parse(ev.target.result); if(obj.products) products=obj.products; if(obj.sales) sales=obj.sales; if(obj.customers) customers=obj.customers; if(obj.suppliers) suppliers=obj.suppliers; if(obj.categories) categories=obj.categories; if(obj.installments) installments=obj.installments; saveAll(); populateCategorySupplierSelects(); renderProducts(); Swal.fire('Restore berhasil') }catch(err){ Swal.fire('File tidak valid') } }; r.readAsText(f) })
+
+    // Reset discount button
+    $('btnResetDiscount').addEventListener('click', ()=>{ $('discountInput').value = 0; updateTotal(); Swal.fire('Diskon direset') })
+
+    // Export installments CSV
+    $('btnExportInstallments').addEventListener('click', ()=>{
+      if(currentUser.role==='kasir') return Swal.fire('Akses Ditolak','Hanya Admin/Superadmin yang bisa export cicilan',{icon:'error',timer:1500})
+      if(!installments || installments.length===0) return Swal.fire('Tidak ada data cicilan')
+      const rows = []
+      installments.forEach(ins=>{
+        rows.push({id:ins.id,customer:ins.customer,customerId:ins.customerId||'',product:ins.productName,productId:ins.productId||'',total:ins.total,remaining:ins.remaining,tenor:ins.tenor,feePercent:ins.feePercent})
+      })
+      const headers=['id','customer','customerId','product','productId','total','remaining','tenor','feePercent']
+      const csv = [headers.join(',')].concat(rows.map(r=>headers.map(h=>`"${(r[h]||'').toString().replace(/"/g,'""')}"`).join(','))).join('\n')
+      const blob = new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='installments.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href)
+    })
+
+    // keyboard shortcuts
+    document.addEventListener('keydown', e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){ e.preventDefault(); $('pName').focus() } if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){ e.preventDefault(); $('searchInput').focus() } if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='c'){ e.preventDefault(); clearCart() } if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ if(cart.length>0){ e.preventDefault(); checkout() } } })
+
+    // init sample data if none
+    if(categories.length===0) categories=[{id:'C1',name:'Makanan'},{id:'C2',name:'Minuman'}]
+    if(suppliers.length===0) suppliers=[{id:'S1',name:'Supplier A'},{id:'S2',name:'Supplier B'}]
+    if(products.length===0) products=[{id:'P1',name:'Contoh Nasi',price:20000,stock:10,categoryId:'C1',supplierId:'S1'}]
+    populateCategorySupplierSelects(); saveAll(); renderProducts(); renderCart(); renderChart();
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  </body>
+</html>
